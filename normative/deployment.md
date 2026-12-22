@@ -1,8 +1,7 @@
-
 # Deployment Standards
 
 > **Version**: 2.0.0
-> **Context**: Continuous Integration & Production Builds
+> **Context**: Production Builds & Distribution
 
 The goal of deployment is to deliver a minimal, secure, and optimized version of the plugin to the production environment.
 
@@ -10,30 +9,45 @@ The goal of deployment is to deliver a minimal, secure, and optimized version of
 
 A production-ready plugin must not contain development tools, tests, or sensitive environment configurations.
 
-### The `makeup` Command
-Antonella provides a specialized build engine. Always run:
+### The `build` Command
+Antonella v2 provides the build engine:
 
 ```bash
-php antonella makeup
+php antonella build
 ```
 
 **Automated Build Pipeline:**
-1. **Dependency Optimization**: Runs `composer install --no-dev --optimize-autoloader`.
-2. **Environment Sanitization**: Automatically excludes `.env`, `.git`, `.gitignore`, and `docker/`.
-3. **Artifact Compression**: Packages the optimized code into a versioned `.zip` file.
+1. **Dependency Optimization**: Runs `composer install --no-dev --optimize-autoloader` inside the packaged copy (your working tree is never mutated).
+2. **Exclusion Sanitization**: Applies `.antonellaignore` — a gitignore-style manifest listing everything dev-only (`tests/`, `docker/`, `dev/`, `.env`, composer/npm metadata…). Generate the default with `php antonella ignore:init` and extend it per project.
+3. **Artifact Compression**: Packages into `dist/[slug]-[version].zip` with the correct top-level plugin folder, ready to upload to any WordPress.
+
+> [!WARNING]
+> Never edit the zip by hand and never delete dev files from your working tree "for release" — the build pipeline does it reproducibly. If something dev-only ends up in the zip, the fix is a line in `.antonellaignore`, not manual surgery.
 
 ## Environment Parity (Docker)
 
-To avoid "it works on my machine" bugs, all development must happen within the standardized Antonella Docker container.
+To avoid "it works on my machine" bugs, develop and verify within the bundled Docker environment (`docker-compose.yaml` ships in the template).
 
-- **PHP Version**: Must match the target production server (default 8.2+).
-- **Extensions**: Ensure `mysqli`, `mbstring`, `openssl`, and `gd` are enabled.
-- **ARM64 Support**: The Docker images are multi-platform to support both Intel and Apple Silicon (M1/M2/M3).
+- **PHP Version**: Must match the target production server (8.0+ required).
+- **Verification loop**: build the zip, install it in the Docker WordPress with `wp plugin install --activate`, and confirm activation creates tables and registers the CPT/options before shipping.
 
 ## Pre-Flight Checklist
 
-Before running `makeup` and shipping the ZIP:
-- [ ] **Versioning**: Update version in `antonella-framework.php` and `readme.txt`.
-- [ ] **Debug Mode**: Ensure `WP_DEBUG` logic is disabled or gated by IP in Controllers.
+Before running `build` and shipping the ZIP:
+- [ ] **Audit**: `php antonella doctor` (ideally `--plugin-check` in Docker) — zero unresolved High findings.
+- [ ] **Tests**: `php antonella test` — green.
+- [ ] **Versioning**: Update version in the main plugin file header and `readme.txt`.
 - [ ] **Assets**: Run your build tool (npm/vite) to generate minified CSS/JS if applicable.
-- [ ] **Permissions**: Ensure file permissions follow WordPress best practices (755 for dirs, 644 for files).
+- [ ] **Zip inspection**: Open the artifact — no `tests/`, no `.env`, no dev dependencies in `vendor/`.
+- [ ] **Clean install**: Activate on a fresh WordPress and uninstall once — confirm options are cleaned and tables behave per `drop_tables_on_uninstall`.
+
+## Updating Existing Installations
+
+Plugins embed their own copy of the framework runtime. When the framework publishes engine fixes, update already-generated plugins in place:
+
+```bash
+php antonella update:runtime        # pull canonical runtime, keep plugin namespace
+php antonella update:runtime --dry-run   # preview first
+```
+
+Then rebuild and ship normally.

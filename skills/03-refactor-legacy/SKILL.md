@@ -1,6 +1,6 @@
 ---
 name: 03-refactor-legacy
-description: Refactor legacy or procedural WordPress plugins into Antonella MVC. Use when modernizing existing plugins with configurable backward-compatibility levels.
+description: Refactor legacy or procedural WordPress plugins into Antonella v2 MVC. Use when modernizing existing plugins with configurable backward-compatibility levels.
 ---
 
 # Skill: 03-refactor-legacy (Modernizer)
@@ -10,7 +10,7 @@ description: Refactor legacy or procedural WordPress plugins into Antonella MVC.
 > **Standard**: [Security Standards](../../normative/security_standards.md)
 
 ## 🎯 Purpose
-Modernize legacy WordPress plugins or messy procedural codebases by refactoring them into the Antonella MVC structure, while optionally ensuring 100% backward compatibility via proxy methods. **You act as a modernization architect.**
+Modernize legacy WordPress plugins or messy procedural codebases by refactoring them into the Antonella v2 MVC structure, while optionally ensuring 100% backward compatibility via proxy methods. **You act as a modernization architect.**
 
 ---
 
@@ -43,16 +43,24 @@ Before changing any logic, scan the legacy plugin and map:
 - All `add_action` and `add_filter` calls.
 - All global functions declared.
 - All direct database interactions (`$wpdb`).
+- All existing options and custom tables — these names must not change, or user data is orphaned.
 
 ### 🧭 Phase 2: Logic Extraction
-Move procedural functions from legacy files into structured `Controllers` or `Services` in the Antonella `src/` directory.
+Move procedural functions from legacy files into structured `Controllers` or `Services` in the Antonella `src/` directory. Custom table access becomes Models extending the framework's base `Model` class.
 
 ### 🧭 Phase 3: Backward Compatibility (If Option A)
-Keep legacy function names in the main plugin file or a dedicated `legacy-functions.php` file. These functions should simply call the new MVC classes. 
+Keep legacy function names in the main plugin file or a dedicated `legacy-functions.php` file. These functions should simply call the new MVC classes.
 *Example:* `function my_old_function() { return (new MyController())->newMethod(); }`
 
 ### 🧭 Phase 4: Route Translation
-Move inline `$_POST`/`$_GET` handling from procedural files into standard Antonella `config/Config.php` routing definitions mapped to the new Controllers.
+Move inline `$_POST`/`$_GET` handling from procedural files into the modular routing files:
+- Form submissions → `config/post.php` (nonce verification is automatic per key — verify the legacy form emits a matching `wp_nonce_field()`).
+- Read-only actions → `config/get.php`.
+- AJAX/REST endpoints → `config/api.php`.
+- Hooks → `config/actions.php` / `config/filters.php` (or `php antonella add:action` / `add:filter`).
+
+### 🧭 Phase 5: Data Preservation
+If the legacy plugin owns custom tables, declare them in `config/database.php` with the **exact same schema** — the runtime's `dbDelta` integration is additive and will not destroy existing data. Never rename existing tables or options as part of a refactor.
 
 ---
 
@@ -60,4 +68,5 @@ Move inline `$_POST`/`$_GET` handling from procedural files into standard Antone
 - ✅ Agent asked for confirmation and risk tolerance before touching files.
 - ✅ All extracted logic is now PSR-4 compliant.
 - ✅ If Conservative, legacy entry points remain functional.
+- ✅ Legacy tables and options preserved byte-for-byte.
 - ✅ No logic resides directly in the main plugin bootstrap file.

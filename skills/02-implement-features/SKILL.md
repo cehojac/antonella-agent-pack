@@ -27,11 +27,11 @@ Translate the `implementation_plan.md` into high-performance code. This skill ha
 **Option A: Standard WordPress UI**
 I will write clean, native WordPress HTML/CSS using standard admin classes and components.
 
-**Option B: Custom Frontend Stack (Vue/React/Tailwind)**
-I will set up standard API endpoints and you or I will configure a modern JS framework to consume them.
+**Option B: Blade Templates**
+If the plugin was scaffolded with `php antonella add blade`, I will write templates in `resources/views/` using the Blade engine.
 
-**Option C: Stitch-UI / External Generator**
-If you have the `stitch-ui` skill pack installed, I will delegate the UI creation to it. *(Note: only select this if you actively use stitch-ui).*
+**Option C: Custom Frontend Stack (Vue/React/Tailwind)**
+I will set up standard API endpoints and configure a modern JS framework to consume them.
 
 *Wait for the user's response to proceed.*
 
@@ -40,26 +40,32 @@ If you have the `stitch-ui` skill pack installed, I will delegate the UI creatio
 ## 🔄 Execution Protocol
 
 ### 🧭 Phase 1: Data Engineering
-- **Models**: Create `src/Models/` classes for custom data. Use `$wpdb->prepare` for every raw query to ensure security against SQL injection.
-- **CPTs**: Ensure all post types are registered correctly in `config/Config.php`.
+- **Models**: Extend the framework's base `Model` class (`src/Models/`) — it provides `find()`, `where()`, `insert()`, `update()`, `delete()` with `$wpdb` fully encapsulated. Write custom queries only when the base methods don't fit, always with `$wpdb->prepare()`.
+- **CPTs/Taxonomies**: Registered in `config/cpt.php` / `config/taxonomies.php` — verify with `php antonella config:list`.
+- **Custom tables**: Declared in `config/database.php`; the runtime creates them on activation and retries missing tables at runtime.
 
 ### 🧭 Phase 2: Logic Engineering (Services)
 Extract complex business rules into `src/Services/` to ensure code reusability and testability. Do not place business logic directly in the Controllers.
 
 ### 🧭 Phase 3: Delivery Mechanism (Controllers)
-- Map routes in `config/Config.php`.
+- Map web requests in `config/post.php` / `config/get.php` — **POST mappings get automatic nonce verification** against the mapping key; opt out per key only with an explicit `'nonce' => false` and a documented reason.
+- Map REST endpoints in `config/api.php` with `permission_callback` on every route.
 - Build "Thin Controllers" that orchestrate between Services and Views.
-- Implement API endpoints or Webhooks with strict input validation using the `CH\Security` classes.
+- Use the plugin's own `Security` class for all input handling — never raw superglobals in Controllers.
 
 ### 🧭 Phase 4: UI Build (Based on User Option)
-- **If Option A:** Write the PHP Views in `src/Views/` ensuring separation of concerns (no inline PHP logic beyond `echo` or simple loops).
-- **If Option B:** Ensure the API Controllers are perfectly structured (returning standard JSON with proper HTTP status codes).
-- **If Option C:** Output the required `stitch-ui` context block (JSON) to hand off the prompt to the external UI generator. Once the generator produces the HTML, integrate it into `src/Views/`.
+- **If Option A:** Write PHP views under `resources/views/` with separation of concerns (no logic beyond `echo`/simple loops), escaping all output.
+- **If Option B:** Write Blade templates in `resources/views/` — `{{ $var }}` escapes automatically; `{!! $var !!}` only for pre-sanitized trusted HTML.
+- **If Option C:** Structure API Controllers to return standard JSON with proper HTTP status codes.
+
+### 🧭 Phase 5: Tests
+Generate test skeletons with `php antonella make:test [ClassName]` for Services and Models, and run them with `php antonella test`.
 
 ---
 
 ## 🏁 Quality Gates
 - ✅ 100% of raw SQL is encapsulated in Models (No SQL in Controllers).
 - ✅ Business logic is decoupled from WordPress hooks and stored in Services.
-- ✅ All user input is sanitized via `CH\Security`.
-- ✅ No raw HTML is hardcoded directly inside controller methods.
+- ✅ All user input passes through the `Security` class.
+- ✅ POST mappings rely on automatic nonce verification or explicitly opt out.
+- ✅ No raw HTML is hardcoded inside controller methods.

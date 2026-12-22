@@ -6,8 +6,7 @@ This document defines the canonical placeholders used across all skills in this 
 
 - `[PluginName]`: Human readable plugin name.
 - `[PluginSlug]`: WordPress slug (folder name). Lowercase, hyphenated.
-- `[PluginNamespace]`: Root PHP namespace (PSR-4) for `src/` classes.
-  - Example: `Vendor\\Project` (double backslash is required in Markdown inline examples).
+- `[PluginNamespace]`: Root PHP namespace (PSR-4) for the plugin — always `Antonella\[SUFFIX]` in v2 (e.g. `Antonella\AWESOME`). Unique per plugin; it is what allows multiple Antonella plugins to coexist.
 - `[AuthorName]`: Author display name.
 
 ## Data & Prefixing
@@ -19,11 +18,6 @@ This document defines the canonical placeholders used across all skills in this 
 
 - `[PluginPath]`: Absolute/relative filesystem path to the plugin root.
 - `[PluginMainFile]`: Main plugin bootstrap file (e.g. `my-plugin.php`).
-- `[FrameworkConfigFile]`: Framework config file name when referenced abstractly.
-
-## Alexa
-
-- `[AlexaWebhookPath]`: Webhook endpoint path (example: `/alexa-webhook`).
 
 ## Entities
 
